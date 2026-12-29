@@ -44,12 +44,35 @@ const apiPath = {
   handleVerification: "/api/verification-callback",
 };
 
-app.get(apiPath.getAuthQr, (req, res) => {
-  getAuthQr(req, res);
+// Socket.IO throws when asked to emit any of these event names
+const RESERVED_EVENTS = new Set([
+  "connect",
+  "connect_error",
+  "disconnect",
+  "disconnecting",
+  "newListener",
+  "removeListener",
+]);
+
+// A session ID is the client's socket.id, and is used as an event name
+function validateSessionId(req, res, next) {
+  const { sessionId } = req.query;
+  if (
+    typeof sessionId !== "string" ||
+    !/^[\w-]+$/.test(sessionId) ||
+    RESERVED_EVENTS.has(sessionId)
+  ) {
+    return res.status(400).send("invalid sessionId");
+  }
+  next();
+}
+
+app.get(apiPath.getAuthQr, validateSessionId, (req, res, next) => {
+  getAuthQr(req, res).catch(next);
 });
 
-app.post(apiPath.handleVerification, (req, res) => {
-  handleVerification(req, res);
+app.post(apiPath.handleVerification, validateSessionId, (req, res, next) => {
+  handleVerification(req, res).catch(next);
 });
 
 const STATUS = {
